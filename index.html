@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vendas Pro - Segurança Máxima</title>
+    <style>
+        :root { --primary: #1e293b; --accent: #6366f1; --success: #10b981; --bg: #f8fafc; --text: #334155; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); margin: 0; padding: 15px; color: var(--text); }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        
+        h1 { text-align: center; color: var(--primary); font-size: 26px; margin-bottom: 25px; }
+
+        .tabs { display: flex; gap: 10px; margin-bottom: 30px; background: #f1f5f9; padding: 6px; border-radius: 12px; }
+        .tab-btn { flex: 1; padding: 14px; border: none; background: none; cursor: pointer; font-weight: 700; color: #64748b; border-radius: 8px; }
+        .tab-btn.active { background: white; color: var(--accent); box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+
+        .form-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+        .group { display: flex; flex-direction: column; }
+        label { margin-bottom: 6px; font-weight: 600; font-size: 13px; color: #64748b; }
+        input { padding: 14px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 16px; outline: none; background: #fff; }
+
+        button { background: var(--accent); color: white; border: none; padding: 16px; border-radius: 10px; cursor: pointer; width: 100%; font-size: 16px; font-weight: 700; transition: 0.3s; }
+        .btn-report { background: var(--primary); margin-top: 15px; }
+
+        .table-area { overflow-x: auto; margin-top: 30px; border-radius: 15px; border: 1px solid #f1f5f9; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th { background: #f8fafc; padding: 15px; text-align: left; font-size: 12px; color: #94a3b8; text-transform: uppercase; border-bottom: 2px solid #f1f5f9; }
+        td { padding: 15px; border-bottom: 1px solid #f1f5f9; font-size: 15px; }
+
+        .total-box { margin-top: 25px; padding: 20px; background: var(--primary); color: white; border-radius: 15px; text-align: right; }
+        .total-box span { font-size: 24px; font-weight: 800; color: #818cf8; }
+
+        .hidden { display: none; }
+        .badge-del { color: #ef4444; border: 1px solid #fee2e2; background: #fff1f2; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: bold; }
+        
+        @media print { .tabs, button, .no-print, .form-row, .badge-del { display: none !important; } .container { box-shadow: none; border: none; width: 100%; } }
+    </style>
+</head>
+<body>
+
+
+        
+        <h1>💰 Registo de Vendas</h1>
+        <div style="width:20px;"></div>
+    </div>
+
+    <div class="tabs no-print">
+        <button class="tab-btn active" id="t1" onclick="showTab('venda')">Nova Venda</button>
+        <button class="tab-btn" id="t2" onclick="showTab('relatorio')">Relatório Mensal</button>
+    </div>
+
+    <div id="venda" class="tab-content">
+        <div class="form-row no-print">
+            <div class="group">
+                <label>Produto</label>
+                <input type="text" id="v_prod" placeholder="O que vendeu?">
+            </div>
+            <div class="group">
+                <label>Qtd</label>
+                <input type="number" id="v_qtd" placeholder="0">
+            </div>
+            <div class="group">
+                <label>Preço Unit.</label>
+                <input type="number" id="v_preco" placeholder="0.00">
+            </div>
+        </div>
+        <button onclick="salvarVenda()" class="no-print">REGISTAR VENDA</button>
+
+        <div class="table-area">
+            <h3 style="padding:10px; margin:0; font-size:14px; color:var(--accent);">Vendas de Hoje</h3>
+            <table>
+                <thead>
+                    <tr><th>Hora</th><th>Produto</th><th>Subtotal</th><th>Ação</th></tr>
+                </thead>
+                <tbody id="listaVendasHoje"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="relatorio" class="tab-content hidden">
+        <div class="group no-print" style="margin-bottom:20px;">
+            <label>Escolha o Mês:</label>
+            <input type="month" id="mesBusca" onchange="gerarRelatorio()">
+        </div>
+        
+        <div id="printArea">
+            <h2 id="tituloRel" style="text-align:center"></h2>
+            <div class="table-area">
+                <table id="tabRel">
+                    <thead>
+                        <tr><th>Data</th><th>Artigo</th><th>Qtd</th><th>Preço</th><th>Total</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="total-box">
+                Faturação Total do Mês: <br>
+                <span id="valorTotal">0.00</span> MT
+            </div>
+        </div>
+        <button class="btn-report no-print" onclick="window.print()">GERAR PDF / IMPRIMIR</button>
+        <button onclick="limparHistorico()" class="no-print" style="background:#fee2e2; color:#b91c1c; margin-top:10px; font-size:12px; padding:10px; border:none;">LIMPAR TODOS OS DADOS (CUIDADO)</button>
+    </div>
+</div>
+
+<script>
+    // Variável global carregada imediatamente
+    let db_vendas = [];
+
+    // FUNÇÃO QUE RODA AO ABRIR A PÁGINA
+    function inicializar() {
+        const dadosSalvos = localStorage.getItem('app_vendas_data');
+        if (dadosSalvos) {
+            db_vendas = JSON.parse(dadosSalvos);
+        }
+        renderHoje();
+    }
+
+    function showTab(aba) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(aba).classList.remove('hidden');
+        if(aba === 'venda') { document.getElementById('t1').classList.add('active'); renderHoje(); }
+        else { document.getElementById('t2').classList.add('active'); }
+    }
+
+    function salvarVenda() {
+        const prod = document.getElementById('v_prod').value;
+        const qtd = parseFloat(document.getElementById('v_qtd').value);
+        const preco = parseFloat(document.getElementById('v_preco').value);
+
+        if(!prod || isNaN(qtd) || isNaN(preco)) {
+            alert("Preencha todos os campos corretamente!");
+            return;
+        }
+
+        const agora = new Date();
+        const novaVenda = {
+            id: Date.now(),
+            data: agora.toLocaleDateString('pt-PT'),
+            hora: agora.toLocaleTimeString('pt-PT', {hour: '2-digit', minute:'2-digit'}),
+            mes: agora.toISOString().substring(0, 7),
+            prod,
+            qtd,
+            preco,
+            total: qtd * preco
+        };
+
+        db_vendas.push(novaVenda);
+        // SALVAMENTO IMEDIATO
+        localStorage.setItem('app_vendas_data', JSON.stringify(db_vendas));
+        
+        document.getElementById('v_prod').value = '';
+        document.getElementById('v_qtd').value = '';
+        document.getElementById('v_preco').value = '';
+        
+        renderHoje();
+    }
+
+    function renderHoje() {
+        const hoje = new Date().toLocaleDateString('pt-PT');
+        const vendasHoje = db_vendas.filter(v => v.data === hoje);
+        const corpo = document.getElementById('listaVendasHoje');
+        
+        corpo.innerHTML = vendasHoje.length === 0 
+            ? '<tr><td colspan="4" style="text-align:center; padding:20px; color:#94a3b8;">Nenhuma venda registada hoje.</td></tr>'
+            : vendasHoje.map(v => `
+                <tr>
+                    <td>${v.hora}</td>
+                    <td><strong>${v.prod}</strong></td>
+                    <td>${v.total.toFixed(2)} MT</td>
+                    <td><span class="badge-del" onclick="removerVenda(${v.id})">Remover</span></td>
+                </tr>`).join('');
+    }
+
+    function gerarRelatorio() {
+        const mesBusca = document.getElementById('mesBusca').value;
+        const filtradas = db_vendas.filter(v => v.mes === mesBusca);
+        const corpo = document.querySelector('#tabRel tbody');
+        document.getElementById('tituloRel').innerText = "Relatório de Vendas: " + mesBusca;
+        
+        let soma = 0;
+        corpo.innerHTML = filtradas.map(v => {
+            soma += v.total;
+            return `<tr><td>${v.data}</td><td>${v.prod}</td><td>${v.qtd}</td><td>${v.preco.toFixed(2)}</td><td>${v.total.toFixed(2)}</td></tr>`;
+        }).join('');
+
+        document.getElementById('valorTotal').innerText = soma.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+    }
+
+    function removerVenda(id) {
+        if(confirm("Deseja apagar este registo?")) {
+            db_vendas = db_vendas.filter(v => v.id !== id);
+            localStorage.setItem('app_vendas_data', JSON.stringify(db_vendas));
+            renderHoje();
+        }
+    }
+
+    function limparHistorico() {
+        if(confirm("ATENÇÃO: Isto apagará TODAS as vendas guardadas no tablet para sempre. Tem a certeza?")) {
+            db_vendas = [];
+            localStorage.removeItem('app_vendas_data');
+            renderHoje();
+            alert("Base de dados limpa.");
+        }
+    }
+
+    // DISPARA A FUNÇÃO AO CARREGAR
+    window.onload = inicializar;
+</script>
+</body>
+</html>
